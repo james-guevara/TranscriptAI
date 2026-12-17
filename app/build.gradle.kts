@@ -11,6 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.abhishek.transcriptai"
+        applicationIdSuffix = ".files"
         minSdk = 25
         targetSdk = 36
         versionCode = 8

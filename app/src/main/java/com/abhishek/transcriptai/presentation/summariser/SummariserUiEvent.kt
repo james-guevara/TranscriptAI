@@ -25,6 +25,8 @@ sealed class SummariserUiEvent {
      */
     data object ShareButtonClicked : SummariserUiEvent()
 
+    data object ShareFile : SummariserUiEvent()
+
     /**
      * User selected a share option from the bottom sheet
      * @param target The selected target: the clipboard or one of the AI apps

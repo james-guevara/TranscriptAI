@@ -2,7 +2,6 @@ package com.abhishek.transcriptai.domain.usecase.subtitle
 
 import com.abhishek.transcriptai.domain.repository.PromptRepository
 import com.abhishek.transcriptai.domain.repository.SummariserConfigRepository
-import com.abhishek.transcriptai.util.Logger
 import kotlinx.coroutines.flow.first
 
 /**
@@ -21,25 +20,13 @@ class FormatSubtitleForCopyUseCase(
      * @param subtitleText The raw subtitle text
      * @return Formatted text with AI prompt prepended if enabled, otherwise raw text
      */
-    suspend operator fun invoke(subtitleText: String): String {
+    suspend operator fun invoke(subtitleText: String): String =
+        selectedPrompt()?.let { "$it\n\n$subtitleText" } ?: subtitleText
+
+    suspend fun selectedPrompt(): String? {
         val config = configRepository.getConfig().first()
-
-        Logger.logD("FormatSubtitleForCopyUseCase: AI enabled=${config.isAiSummariserEnabled}, selectedPromptId=${config.selectedPromptId}")
-
-        return if (config.isAiSummariserEnabled && config.selectedPromptId != null) {
-            val prompt = promptRepository.getPromptById(config.selectedPromptId)
-            Logger.logD("FormatSubtitleForCopyUseCase: Found prompt ID=${prompt?.id}, text length=${prompt?.text?.length}")
-            if (prompt != null) {
-                val formatted = "${prompt.text}\n\n$subtitleText"
-                Logger.logI("FormatSubtitleForCopyUseCase: Formatted text with prompt. Total length=${formatted.length}, prompt length=${prompt.text.length}, subtitle length=${subtitleText.length}")
-                formatted
-            } else {
-                Logger.logW("FormatSubtitleForCopyUseCase: Prompt not found for ID=${config.selectedPromptId}, returning raw subtitle")
-                subtitleText
-            }
-        } else {
-            Logger.logI("FormatSubtitleForCopyUseCase: AI disabled or no prompt selected, returning raw subtitle")
-            subtitleText
-        }
+        val id = config.selectedPromptId ?: return null
+        if (!config.isAiSummariserEnabled) return null
+        return promptRepository.getPromptById(id)?.text?.takeIf { it.isNotBlank() }
     }
 }

@@ -7,7 +7,9 @@ import android.content.Intent
 import android.util.Log
 import android.widget.Toast
 import com.abhishek.transcriptai.domain.model.ShareTarget
+import com.abhishek.transcriptai.domain.model.TranscriptFile
 import com.abhishek.transcriptai.domain.repository.AIShareRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,6 +28,26 @@ class AIShareRepositoryImpl(
 
     companion object {
         private const val TAG = "TranscriptAI-ShareRepository"
+    }
+
+    override suspend fun shareFile(file: TranscriptFile, target: ShareTarget?): Result<Unit> {
+        return try {
+            val send = withContext(Dispatchers.IO) { transcriptIntent(context, file) }
+            val intent = if (target == null) {
+                Intent.createChooser(send, "Share transcript")
+            } else {
+                send.setPackage(target.packageName)
+            }
+            withContext(Dispatchers.Main) {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not share transcript file", e)
+            Result.failure(e)
+        }
     }
 
     /**

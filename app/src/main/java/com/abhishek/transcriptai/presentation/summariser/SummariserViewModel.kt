@@ -6,6 +6,7 @@ import com.abhishek.transcriptai.data.repository.SubtitleCacheRepository
 import com.abhishek.transcriptai.domain.model.CaptionTrack
 import com.abhishek.transcriptai.domain.model.Result
 import com.abhishek.transcriptai.domain.model.ShareTarget
+import com.abhishek.transcriptai.domain.model.TranscriptFile
 import com.abhishek.transcriptai.domain.model.SubtitleResult
 import com.abhishek.transcriptai.domain.repository.AIShareRepository
 import com.abhishek.transcriptai.domain.repository.AutoShareConfigRepository
@@ -22,7 +23,6 @@ import com.abhishek.transcriptai.util.Logger
 import com.abhishek.transcriptai.util.constants.SummariserConstants
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -239,14 +239,7 @@ class SummariserViewModel @Inject constructor(
             val isAppInstalled = aiShareRepository.isAppInstalled(targetApp)
 
             if (isAppInstalled) {
-                // Auto-share to selected app
-                Logger.logI("SummariserViewModel: Auto-sharing to ${targetApp.displayName}")
-                handleShareOption(targetApp)
-
-                // Wait for share to complete, then close app
-                delay(500)
-                Logger.logI("SummariserViewModel: Closing TranscriptAI app")
-                onFinishActivity?.invoke()
+                shareTranscript(targetApp, auto = true)
             } else {
                 // Show share options (fallback) - don't close app
                 Logger.logI("SummariserViewModel: ${targetApp.displayName} not installed, showing share options")
@@ -354,7 +347,11 @@ class SummariserViewModel @Inject constructor(
             is SummariserUiEvent.ToggleAiSummariser -> toggleAiSummariser(event.enabled)
             is SummariserUiEvent.SelectPrompt -> selectPrompt(event.promptId)
             is SummariserUiEvent.ShareButtonClicked -> showShareSheet()
-            is SummariserUiEvent.ShareOptionSelected -> handleShareOption(event.target)
+            SummariserUiEvent.ShareFile -> viewModelScope.launch { shareTranscript(null) }
+            is SummariserUiEvent.ShareOptionSelected -> {
+                if (event.target == ShareTarget.CLIPBOARD) copyTranscript()
+                else viewModelScope.launch { shareTranscript(event.target) }
+            }
             is SummariserUiEvent.DismissShareSheet -> dismissShareSheet()
             is SummariserUiEvent.NavigateToPromptEditor -> navigateToPromptEditor()
             is SummariserUiEvent.CopyTranscriptClicked -> copyTranscript()
@@ -427,40 +424,29 @@ class SummariserViewModel @Inject constructor(
         _uiState.update { it.copy(showShareSheet = false) }
     }
 
-    /**
-     * Handle the selected share option from the bottom sheet
-     *
-     * @param shareTarget The selected target: the clipboard or one of the AI apps
-     */
-    private fun handleShareOption(shareTarget: ShareTarget) {
-        Logger.logI("SummariserViewModel: Handling share option: $shareTarget")
-
-        if (shareTarget == ShareTarget.CLIPBOARD) {
-            copyTranscript()
-            dismissShareSheet()
+    /** The system chooser always receives a clean file. Direct AI shares can include a prompt. */
+    private suspend fun shareTranscript(target: ShareTarget?, auto: Boolean = false) {
+        val subtitle = _uiState.value.subtitleResult ?: return
+        val timestamps = transcriptDisplayRepository.showTimestamps().first()
+        val text = subtitle.textFor(timestamps)
+        if (text.isBlank()) {
+            _effects.send(SummariserUiEffect.ShowMessage("Nothing to share"))
             return
         }
+        val prompt = if (target != null) formatSubtitleForCopyUseCase.selectedPrompt() else null
+        val asFile = target == null || TranscriptFile.needsAttachment(text, prompt)
+        val result = if (target != null && !asFile) {
+            aiShareRepository.shareToApp(prompt?.let { "$it\n\n$text" } ?: text, target)
+        } else {
+            aiShareRepository.shareFile(TranscriptFile.from(subtitle, timestamps, prompt), target)
+        }
 
-        viewModelScope.launch {
-            val subtitle = transcriptToSend()
-            if (subtitle.isNullOrEmpty()) {
-                Logger.logW("SummariserViewModel: Cannot share - subtitle is empty")
-                return@launch
-            }
-
-            val formattedText = formatSubtitleForCopyUseCase(subtitle)
-            Logger.logI("SummariserViewModel: Formatted text length: ${formattedText.length}")
-
-            Logger.logD("SummariserViewModel: Sharing to ${shareTarget.displayName}")
-            val result = aiShareRepository.shareToApp(formattedText, shareTarget)
-
-            if (result.isSuccess) {
-                Logger.logI("SummariserViewModel: Successfully shared to ${shareTarget.displayName}")
-            } else {
-                Logger.logE("SummariserViewModel: Failed to share to ${shareTarget.displayName}: ${result.exceptionOrNull()?.message}")
-            }
-
-            dismissShareSheet()
+        // Android cannot confirm that a receiver consumed the stream. Keep the transcript
+        // available on Back for Save as .txt, even after a successful file handoff.
+        if (result.isFailure) {
+            _effects.send(SummariserUiEffect.ShowMessage("Sharing failed. Try Share → Save as .txt."))
+        } else if (auto && !asFile) {
+            onFinishActivity?.invoke()
         }
     }
 

@@ -1,18 +1,19 @@
-# TranscriptAI
+# Transcript AI Files
 
-<!-- virustotal:start -->
-[![VirusTotal scan of v2.2.0](.github/badges/virustotal.svg)](https://www.virustotal.com/gui/file/e074371c7c954318495507e952ed19253e905d87bf8930aa4269dd7d64b63b54)
-<!-- virustotal:end -->
+This fork of [TranscriptAI](https://github.com/1abhishekpandey/TranscriptAI) installs separately as `com.abhishek.transcriptai.files`. It has its own preferences and prompts.
 
-An Android app that gets the transcript of any YouTube video and sends it to ChatGPT, Claude, DeepSeek or Gemini with a prompt, in a few taps.
+## Podcast transcripts
 
-Share a video from the YouTube app, and the app can forward its transcript straight to your AI app. No copy-pasting.
+- **Share → Share as .txt** opens Android’s chooser with a UTF-8 transcript. **Save as .txt** opens the system file picker. Both include the title when available, a YouTube link and the transcript in the selected timestamp format. Both omit the AI prompt.
+- **Auto-forward from YouTube** and the direct AI buttons attach a file when the combined text exceeds 16,000 UTF-16 code units. Shorter messages use the original text route. The selected prompt travels separately with the file. A prompt over the limit goes inside the file.
+- Some apps only accept one part of a share. Check that the file appears before sending. If it is missing, go back to the transcript, save the file and attach it directly in your chat.
+- Shared files use temporary read access. The app removes cached exports older than a day the next time you share a file. Saved copies remain in the location you choose.
 
 ## Features
 
 ### Get a transcript
 
-- Paste a YouTube link, or use **Share → Transcript AI** in the YouTube app.
+- Paste a YouTube link, or use **Share → Transcript AI Files** in the YouTube app.
 - Works with `youtube.com`, `youtu.be`, mobile and live links.
 
 ### Pick the language
@@ -50,30 +51,22 @@ Share a video from the YouTube app, and the app can forward its transcript strai
 
 ## How to use
 
-1. Open a video in the YouTube app and tap **Share → Transcript AI**. Or paste the link in the app.
+1. Open a video in the YouTube app and tap **Share → Transcript AI Files**. Or paste the link in the app.
 2. Pick a language if you do not want auto-generated captions.
 3. Read the transcript, or add a prompt.
-4. Tap the share button and choose ChatGPT, Claude, DeepSeek, Gemini or Copy.
+4. Tap **Share** and choose a file option, an AI app or the clipboard.
 
-## Install
+## Build and test
 
-1. Download the latest APK from the [Releases page](https://github.com/1abhishekpandey/TranscriptAI/releases/latest).
-2. Open it on your phone and allow installs from your browser or file manager if Android asks.
+Use JDK 21 and the Android SDK with platform 36 installed. The app requires Android 7.1 or newer.
 
-To check that your APK is the exact file that was virus-scanned and that it was signed by the developer, see [Verify your download](docs/verify-download.md).
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+# With a device or emulator connected
+./gradlew :app:connectedDebugAndroidTest
+```
 
-**Requires Android 7.1 or newer.**
-
-### Updating from version 1.3 or earlier
-
-- Versions 1.3 and earlier were signed with a key that is no longer available.
-- To install a newer version, uninstall the old app first.
-- Your saved prompts and settings will be lost.
-
-## Building from source
-
-- Android Studio and JDK 21 or newer.
-- `./gradlew assembleDebug`
+Install the APK at `app/build/outputs/apk/debug/app-debug.apk`. Upstream release APKs do not contain these changes.
 
 ## Also see
 

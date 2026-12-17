@@ -1,6 +1,8 @@
 package com.abhishek.transcriptai.presentation.summariser.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +36,8 @@ import com.abhishek.transcriptai.util.share.ShareHelper
 fun ShareBottomSheet(
     isAiEnabled: Boolean,
     onDismiss: () -> Unit,
+    onShareFile: () -> Unit,
+    onSaveFile: () -> Unit,
     onOptionSelected: (ShareTarget) -> Unit
 ) {
     val context = LocalContext.current
@@ -44,6 +50,7 @@ fun ShareBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp)
         ) {
             // Header
@@ -52,6 +59,27 @@ fun ShareBottomSheet(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
+            ShareOptionItem(
+                icon = Icons.Default.Description,
+                title = "Share as .txt",
+                subtitle = "Send the full transcript without a prompt",
+                enabled = true,
+                onClick = {
+                    onDismiss()
+                    onShareFile()
+                }
+            )
+            ShareOptionItem(
+                icon = Icons.Default.SaveAlt,
+                title = "Save as .txt",
+                subtitle = "Choose where to save the transcript",
+                enabled = true,
+                onClick = {
+                    onDismiss()
+                    onSaveFile()
+                }
             )
 
             // Copy to Clipboard - Always available
@@ -76,7 +104,7 @@ fun ShareBottomSheet(
                     subtitle = when {
                         !isAiEnabled -> "Enable AI summariser to share"
                         !isInstalled -> "${app.displayName} app is not installed"
-                        else -> "Share text to ${app.displayName} app"
+                        else -> "Long transcripts are attached as .txt"
                     },
                     enabled = enabled,
                     onClick = {

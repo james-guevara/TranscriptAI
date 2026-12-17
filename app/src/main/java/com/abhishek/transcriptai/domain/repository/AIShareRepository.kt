@@ -1,12 +1,16 @@
 package com.abhishek.transcriptai.domain.repository
 
 import com.abhishek.transcriptai.domain.model.ShareTarget
+import com.abhishek.transcriptai.domain.model.TranscriptFile
 
 /**
  * Repository interface for sharing content to AI applications.
  * Domain layer - defines contract without Android implementation details.
  */
 interface AIShareRepository {
+
+    /** A null target opens Android's chooser. Success means Android launched the receiving activity. */
+    suspend fun shareFile(file: TranscriptFile, target: ShareTarget? = null): Result<Unit>
 
     /**
      * Share text content to the specified target application.

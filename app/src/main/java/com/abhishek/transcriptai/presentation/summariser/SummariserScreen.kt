@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.abhishek.transcriptai.presentation.summariser.components.LanguageBottomSheet
 import com.abhishek.transcriptai.presentation.summariser.components.ShareBottomSheet
 import com.abhishek.transcriptai.util.Logger
+import com.abhishek.transcriptai.domain.model.TranscriptFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -148,6 +154,29 @@ fun SummariserScreen(
     }
 
     val subtitle = uiState.subtitleResult
+    val saveTranscript = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (subtitle == null) {
+            showMessage("Transcript unavailable. Open the video again.")
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val file = TranscriptFile.from(subtitle, uiState.showTimestamps)
+                    val stream = checkNotNull(context.contentResolver.openOutputStream(uri, "wt"))
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(file.contents) }
+                }
+                showMessage("Transcript saved")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showMessage("Could not save the file. Try another location.")
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -210,6 +239,16 @@ fun SummariserScreen(
         ShareBottomSheet(
             isAiEnabled = uiState.isAiSummariserEnabled,
             onDismiss = { viewModel.onEvent(SummariserUiEvent.DismissShareSheet) },
+            onShareFile = { viewModel.onEvent(SummariserUiEvent.ShareFile) },
+            onSaveFile = {
+                if (subtitle != null) {
+                    try {
+                        saveTranscript.launch(TranscriptFile.fileName(subtitle))
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        showMessage("No document picker available. Try Share as .txt.")
+                    }
+                }
+            },
             onOptionSelected = { option ->
                 viewModel.onEvent(SummariserUiEvent.ShareOptionSelected(option))
             }
